@@ -1,0 +1,293 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>THE MYSTERY | 謎解き</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #101116;
+  color: #eeeeee;
+  font-family: sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.container {
+  width: 100%;
+  max-width: 600px;
+  background: #191b23;
+  border: 1px solid #343640;
+  border-radius: 12px;
+  padding: 30px;
+}
+
+.logo {
+  color: #999ba8;
+  font-size: 12px;
+  letter-spacing: 4px;
+  text-align: center;
+}
+
+h1 {
+  text-align: center;
+  font-size: 28px;
+  letter-spacing: 3px;
+  margin: 15px 0 30px;
+}
+
+.stage {
+  color: #aaa;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+h2 {
+  font-size: 21px;
+  margin-bottom: 20px;
+}
+
+.question {
+  background: #22252f;
+  border-radius: 8px;
+  padding: 22px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  margin-bottom: 25px;
+}
+
+input {
+  width: 100%;
+  padding: 15px;
+  background: #101116;
+  border: 1px solid #444753;
+  border-radius: 6px;
+  color: white;
+  font-size: 16px;
+  outline: none;
+}
+
+input:focus {
+  border-color: #8a8dff;
+}
+
+button {
+  width: 100%;
+  margin-top: 12px;
+  padding: 15px;
+  border: none;
+  border-radius: 6px;
+  background: #6669d9;
+  color: white;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #777af0;
+}
+
+#message {
+  text-align: center;
+  margin-top: 18px;
+  font-size: 14px;
+}
+
+.next {
+  display: none;
+  margin-top: 25px;
+  padding: 20px;
+  background: #222b28;
+  border: 1px solid #426b55;
+  border-radius: 8px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+
+.footer {
+  text-align: center;
+  color: #666;
+  font-size: 11px;
+  margin-top: 30px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="logo">MYSTERY PROJECT</div>
+
+  <h1>THE MYSTERY</h1>
+
+  <div class="stage" id="stage"></div>
+
+  <h2 id="title"></h2>
+
+  <div class="question" id="question"></div>
+
+  <input
+    type="text"
+    id="answer"
+    placeholder="答えを入力してください"
+    autocomplete="off"
+  >
+
+  <button onclick="checkAnswer()">回答する</button>
+
+  <div id="message"></div>
+
+  <div class="next" id="next"></div>
+
+  <div class="footer">
+    THE MYSTERY PROJECT
+  </div>
+
+</div>
+
+<script>
+
+// ==================================
+// 問題設定
+// ==================================
+
+const puzzles = [
+
+  {
+    title: "第一の謎",
+    question: "ここに第一の問題文を入力してください。",
+    answer: "さくら",
+    next: "正解。\n\n次の手がかり：\nここに第二の謎の手がかりを表示します。"
+  },
+
+  {
+    title: "第二の謎",
+    question: "ここに第二の問題文を入力してください。",
+    answer: "ひまわり",
+    next: "正解。\n\n次の手がかり：\nここに第三の謎の手がかりを表示します。"
+  },
+
+  {
+    title: "第三の謎",
+    question: "ここに第三の問題文を入力してください。",
+    answer: "すいせん",
+    next: "おめでとう！\n\nすべての謎を解き明かしました。"
+  }
+
+];
+
+// ==================================
+// ゲーム処理
+// ==================================
+
+let currentStage = 0;
+
+function showPuzzle() {
+
+  const puzzle = puzzles[currentStage];
+
+  document.getElementById("stage").textContent =
+    "STAGE " + String(currentStage + 1).padStart(2, "0");
+
+  document.getElementById("title").textContent =
+    puzzle.title;
+
+  document.getElementById("question").textContent =
+    puzzle.question;
+
+  document.getElementById("answer").value = "";
+
+  document.getElementById("message").textContent = "";
+
+  document.getElementById("next").style.display = "none";
+
+  document.getElementById("answer").disabled = false;
+
+  document.querySelector("button").disabled = false;
+}
+
+function checkAnswer() {
+
+  const input = document.getElementById("answer")
+    .value.trim();
+
+  const correct = puzzles[currentStage].answer;
+
+  const message = document.getElementById("message");
+
+  if (input === "") {
+    message.textContent = "答えを入力してください。";
+    message.style.color = "#e6b85c";
+    return;
+  }
+
+  if (input === correct) {
+
+    message.textContent = "正解です！";
+    message.style.color = "#79d69b";
+
+    const next = document.getElementById("next");
+
+    next.textContent = puzzles[currentStage].next;
+    next.style.display = "block";
+
+    currentStage++;
+
+    document.querySelector("button").disabled = true;
+    document.getElementById("answer").disabled = true;
+
+    if (currentStage < puzzles.length) {
+
+      const nextButton = document.createElement("button");
+
+      nextButton.textContent = "次の手がかりへ";
+
+      nextButton.onclick = function() {
+        nextButton.remove();
+        showPuzzle();
+      };
+
+      next.appendChild(nextButton);
+
+    } else {
+
+      message.textContent = "全ステージクリア！";
+    }
+
+  } else {
+
+    message.textContent = "答えが違います。もう一度考えてみてください。";
+    message.style.color = "#ed7777";
+
+  }
+
+}
+
+// Enterキーでも回答できる
+document.getElementById("answer").addEventListener(
+  "keydown",
+  function(event) {
+    if (event.key === "Enter") {
+      checkAnswer();
+    }
+  }
+);
+
+// 初期表示
+showPuzzle();
+
+</script>
+
+</body>
+</html>

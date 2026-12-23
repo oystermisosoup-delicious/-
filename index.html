@@ -75,6 +75,25 @@ input {
 
 input:focus { border-color: #8a8dff; }
 
+.email-area {
+  display: none;
+  margin-top: 20px;
+}
+
+.email-label {
+  display: block;
+  color: #ccccd5;
+  font-size: 14px;
+  margin-bottom: 9px;
+}
+
+.email-note {
+  color: #888b99;
+  font-size: 12px;
+  line-height: 1.7;
+  margin-top: 9px;
+}
+
 button {
   width: 100%;
   margin-top: 12px;
@@ -108,6 +127,7 @@ button:disabled {
   border-radius: 8px;
   line-height: 1.8;
   text-align: center;
+  white-space: pre-line;
 }
 
 .footer {
@@ -146,6 +166,24 @@ button:disabled {
     placeholder="答えを入力してください"
     autocomplete="off"
   >
+
+  <div class="email-area" id="emailArea">
+    <label class="email-label" for="email">
+      報酬受け取り用メールアドレス
+    </label>
+
+    <input
+      type="email"
+      id="email"
+      placeholder="example@email.com"
+      autocomplete="email"
+    >
+
+    <div class="email-note">
+      正解者への報酬連絡に使用します。
+      メールアドレスは最初の正解者の通知にのみ記載されます。
+    </div>
+  </div>
 
   <button id="submitButton" onclick="checkAnswer()">
     回答する
@@ -200,16 +238,20 @@ function showPuzzle() {
 
   document.getElementById("answer").value = "";
   document.getElementById("answer").disabled = false;
-  document.getElementById("submitButton").disabled = false;
 
+  document.getElementById("email").value = "";
+
+  // 第二の謎だけメール欄を表示
+  document.getElementById("emailArea").style.display =
+    puzzle.stage === "2" ? "block" : "none";
+
+  document.getElementById("submitButton").disabled = false;
   document.getElementById("message").textContent = "";
   document.getElementById("next").style.display = "none";
-
-  document.getElementById("answer").focus();
 }
 
 // GASに問い合わせる
-function askGAS(stage, answer) {
+function askGAS(stage, answer, email) {
 
   return new Promise((resolve, reject) => {
 
@@ -243,6 +285,7 @@ function askGAS(stage, answer) {
     const params = new URLSearchParams({
       stage: stage,
       answer: answer,
+      email: email,
       callback: callbackName
     });
 
@@ -257,29 +300,54 @@ async function checkAnswer() {
 
   if (checking || completed) return;
 
-  const input = document.getElementById("answer")
-    .value.trim();
+  const answer =
+    document.getElementById("answer").value.trim();
+
+  const email =
+    document.getElementById("email").value.trim();
 
   const message = document.getElementById("message");
+  const stage = puzzles[currentStage].stage;
 
-  if (input === "") {
+  if (answer === "") {
     message.textContent = "答えを入力してください。";
     message.style.color = "#e6b85c";
     return;
   }
 
+  // 第二の謎だけメールアドレスを必須にする
+  if (stage === "2") {
+
+    const emailInput = document.getElementById("email");
+
+    if (email === "" || !emailInput.checkValidity()) {
+      message.textContent =
+        "有効なメールアドレスを入力してください。";
+
+      message.style.color = "#e6b85c";
+      return;
+    }
+  }
+
   checking = true;
 
   document.getElementById("submitButton").disabled = true;
+
   message.textContent = "確認中...";
   message.style.color = "#aaaaaa";
 
   try {
 
-    const result = await askGAS(
-      puzzles[currentStage].stage,
-      input
-    );
+    const result = await askGAS(stage, answer, email);
+
+    if (result.error) {
+
+      message.textContent = result.error;
+      message.style.color = "#ed7777";
+
+      document.getElementById("submitButton").disabled = false;
+      return;
+    }
 
     if (!result.correct) {
 
@@ -289,7 +357,6 @@ async function checkAnswer() {
       message.style.color = "#ed7777";
 
       document.getElementById("submitButton").disabled = false;
-      checking = false;
       return;
     }
 
@@ -298,6 +365,7 @@ async function checkAnswer() {
     message.style.color = "#79d69b";
 
     document.getElementById("answer").disabled = true;
+    document.getElementById("email").disabled = true;
 
     const next = document.getElementById("next");
     const nextText = document.getElementById("nextText");
@@ -305,9 +373,12 @@ async function checkAnswer() {
     next.style.display = "block";
 
     if (result.first) {
+
       nextText.textContent =
         "正解！\n\nあなたがこの問題の最初の正解者です！";
+
     } else {
+
       nextText.textContent =
         "正解。\n\n次の謎へ進んでください。";
     }
@@ -355,6 +426,15 @@ function goNext() {
 
 // Enterキーで回答
 document.getElementById("answer").addEventListener(
+  "keydown",
+  function(event) {
+    if (event.key === "Enter") {
+      checkAnswer();
+    }
+  }
+);
+
+document.getElementById("email").addEventListener(
   "keydown",
   function(event) {
     if (event.key === "Enter") {

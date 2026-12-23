@@ -151,7 +151,12 @@ button:disabled {
   <div class="logo">MYSTERY PROJECT</div>
 
   <h1>THE MYSTERY</h1>
-
+<div id="closedMessage" style="display:none; text-align:center; line-height:2; color:#aaa; margin:30px 0;">
+  現在、謎解きは開催されていません。
+  <br>
+  開催までしばらくお待ちください。
+</div>
+  <div id="gameArea" style="display:none;">
   <div class="stage" id="stage"></div>
 
   <h2 id="title"></h2>
@@ -199,6 +204,7 @@ button:disabled {
     <button id="nextButton" onclick="goNext()">
       次の謎へ
     </button>
+  </div>
   </div>
 
   <div class="footer">
@@ -448,7 +454,64 @@ document.getElementById("email").addEventListener(
 );
 
 // 初期表示
-showPuzzle();
+async function checkEventStatus() {
+
+  try {
+    const result = await new Promise((resolve, reject) => {
+
+      const callbackName =
+        "statusCallback_" + Date.now();
+
+      const script = document.createElement("script");
+
+      const timeout = setTimeout(() => {
+        delete window[callbackName];
+        script.remove();
+        reject(new Error("timeout"));
+      }, 20000);
+
+      function cleanup() {
+        clearTimeout(timeout);
+        delete window[callbackName];
+        script.remove();
+      }
+
+      window[callbackName] = function(data) {
+        cleanup();
+        resolve(data);
+      };
+
+      script.onerror = function() {
+        cleanup();
+        reject(new Error("通信エラー"));
+      };
+
+      const params = new URLSearchParams({
+        status: "1",
+        callback: callbackName
+      });
+
+      script.src = GAS_URL + "?" + params.toString();
+      document.body.appendChild(script);
+    });
+
+    if (result.started) {
+      document.getElementById("gameArea").style.display = "block";
+      document.getElementById("closedMessage").style.display = "none";
+      showPuzzle();
+    } else {
+      document.getElementById("gameArea").style.display = "none";
+      document.getElementById("closedMessage").style.display = "block";
+    }
+
+  } catch (error) {
+    document.getElementById("closedMessage").style.display = "block";
+    document.getElementById("closedMessage").textContent =
+      "開催状況を確認できません。時間をおいて再読み込みしてください。";
+  }
+}
+
+checkEventStatus();
 
 </script>
 

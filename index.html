@@ -54,16 +54,13 @@ h1 {
 
 h2 {
   font-size: 21px;
-  margin-bottom: 20px;
+  margin-bottom: 25px;
 }
 
-.question {
-  background: #22252f;
-  border-radius: 8px;
-  padding: 22px;
-  line-height: 1.9;
-  white-space: pre-wrap;
-  margin-bottom: 25px;
+.description {
+  color: #999ba8;
+  font-size: 14px;
+  margin-bottom: 20px;
 }
 
 input {
@@ -97,6 +94,11 @@ button:hover {
   background: #777af0;
 }
 
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 #message {
   text-align: center;
   margin-top: 18px;
@@ -111,7 +113,7 @@ button:hover {
   border: 1px solid #426b55;
   border-radius: 8px;
   line-height: 1.8;
-  white-space: pre-wrap;
+  text-align: center;
 }
 
 .footer {
@@ -119,6 +121,16 @@ button:hover {
   color: #666;
   font-size: 11px;
   margin-top: 30px;
+}
+
+@media (max-width: 480px) {
+  .container {
+    padding: 22px;
+  }
+
+  h1 {
+    font-size: 24px;
+  }
 }
 </style>
 </head>
@@ -135,7 +147,9 @@ button:hover {
 
   <h2 id="title"></h2>
 
-  <div class="question" id="question"></div>
+  <div class="description">
+    謎を解き、導き出された答えを入力してください。
+  </div>
 
   <input
     type="text"
@@ -144,11 +158,18 @@ button:hover {
     autocomplete="off"
   >
 
-  <button onclick="checkAnswer()">回答する</button>
+  <button id="submitButton" onclick="checkAnswer()">
+    回答する
+  </button>
 
   <div id="message"></div>
 
-  <div class="next" id="next"></div>
+  <div class="next" id="next">
+    <div id="nextText"></div>
+    <button id="nextButton" onclick="goNext()">
+      次の謎へ
+    </button>
+  </div>
 
   <div class="footer">
     THE MYSTERY PROJECT
@@ -163,28 +184,14 @@ button:hover {
 // ==================================
 
 const puzzles = [
-
   {
     title: "第一の謎",
-    question: "ここに第一の問題文を入力してください。",
-    answer: "さくら",
-    next: "正解。\n\n次の手がかり：\nここに第二の謎の手がかりを表示します。"
+    answer: "1164232"
   },
-
   {
     title: "第二の謎",
-    question: "ここに第二の問題文を入力してください。",
-    answer: "ひまわり",
-    next: "正解。\n\n次の手がかり：\nここに第三の謎の手がかりを表示します。"
-  },
-
-  {
-    title: "第三の謎",
-    question: "ここに第三の問題文を入力してください。",
-    answer: "すいせん",
-    next: "おめでとう！\n\nすべての謎を解き明かしました。"
+    answer: "DISCOVER"
   }
-
 ];
 
 // ==================================
@@ -192,6 +199,7 @@ const puzzles = [
 // ==================================
 
 let currentStage = 0;
+let completed = false;
 
 function showPuzzle() {
 
@@ -203,21 +211,22 @@ function showPuzzle() {
   document.getElementById("title").textContent =
     puzzle.title;
 
-  document.getElementById("question").textContent =
-    puzzle.question;
-
   document.getElementById("answer").value = "";
+
+  document.getElementById("answer").disabled = false;
+
+  document.getElementById("submitButton").disabled = false;
 
   document.getElementById("message").textContent = "";
 
   document.getElementById("next").style.display = "none";
 
-  document.getElementById("answer").disabled = false;
-
-  document.querySelector("button").disabled = false;
+  document.getElementById("answer").focus();
 }
 
 function checkAnswer() {
+
+  if (completed) return;
 
   const input = document.getElementById("answer")
     .value.trim();
@@ -232,46 +241,56 @@ function checkAnswer() {
     return;
   }
 
-  if (input === correct) {
+  // 英単語は大文字・小文字を区別しない
+  const normalizedInput = input.toUpperCase();
+
+  if (normalizedInput === correct) {
 
     message.textContent = "正解です！";
     message.style.color = "#79d69b";
 
-    const next = document.getElementById("next");
+    document.getElementById("answer").disabled = true;
+    document.getElementById("submitButton").disabled = true;
 
-    next.textContent = puzzles[currentStage].next;
+    const next = document.getElementById("next");
+    const nextText = document.getElementById("nextText");
+
     next.style.display = "block";
 
-    currentStage++;
+    if (currentStage < puzzles.length - 1) {
 
-    document.querySelector("button").disabled = true;
-    document.getElementById("answer").disabled = true;
+      nextText.textContent =
+        "正解。\n\n次の謎へ進んでください。";
 
-    if (currentStage < puzzles.length) {
-
-      const nextButton = document.createElement("button");
-
-      nextButton.textContent = "次の手がかりへ";
-
-      nextButton.onclick = function() {
-        nextButton.remove();
-        showPuzzle();
-      };
-
-      next.appendChild(nextButton);
+      document.getElementById("nextButton").style.display = "block";
 
     } else {
+
+      completed = true;
+
+      nextText.textContent =
+        "おめでとうございます！\n\nすべての謎を解き明かしました。";
+
+      document.getElementById("nextButton").style.display = "none";
 
       message.textContent = "全ステージクリア！";
     }
 
   } else {
 
-    message.textContent = "答えが違います。もう一度考えてみてください。";
+    message.textContent =
+      "答えが違います。もう一度考えてみてください。";
+
     message.style.color = "#ed7777";
-
   }
+}
 
+function goNext() {
+
+  if (currentStage < puzzles.length - 1) {
+    currentStage++;
+    showPuzzle();
+  }
 }
 
 // Enterキーでも回答できる

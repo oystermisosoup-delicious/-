@@ -7,9 +7,7 @@
 <title>THE MYSTERY | 謎解き</title>
 
 <style>
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
@@ -61,6 +59,7 @@ h2 {
   color: #999ba8;
   font-size: 14px;
   margin-bottom: 20px;
+  line-height: 1.8;
 }
 
 input {
@@ -74,9 +73,7 @@ input {
   outline: none;
 }
 
-input:focus {
-  border-color: #8a8dff;
-}
+input:focus { border-color: #8a8dff; }
 
 button {
   width: 100%;
@@ -90,10 +87,6 @@ button {
   cursor: pointer;
 }
 
-button:hover {
-  background: #777af0;
-}
-
 button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -103,6 +96,7 @@ button:disabled {
   text-align: center;
   margin-top: 18px;
   font-size: 14px;
+  line-height: 1.8;
 }
 
 .next {
@@ -124,13 +118,8 @@ button:disabled {
 }
 
 @media (max-width: 480px) {
-  .container {
-    padding: 22px;
-  }
-
-  h1 {
-    font-size: 24px;
-  }
+  .container { padding: 22px; }
+  h1 { font-size: 24px; }
 }
 </style>
 </head>
@@ -179,27 +168,25 @@ button:disabled {
 
 <script>
 
-// ==================================
-// 問題設定
-// ==================================
+// GASのウェブアプリURL
+const GAS_URL =
+"https://script.google.com/macros/s/AKfycbxJ7vLv3PWfpUAD4sQty0iBLteahLm39vzS7KyYN5ivobtsCXAVsl_f195MttXK4AiDzw/exec";
 
+// 問題設定
 const puzzles = [
   {
     title: "第一の謎",
-    answer: "1164232"
+    stage: "1"
   },
   {
     title: "第二の謎",
-    answer: "DISCOVER"
+    stage: "2"
   }
 ];
 
-// ==================================
-// ゲーム処理
-// ==================================
-
 let currentStage = 0;
 let completed = false;
+let checking = false;
 
 function showPuzzle() {
 
@@ -212,26 +199,66 @@ function showPuzzle() {
     puzzle.title;
 
   document.getElementById("answer").value = "";
-
   document.getElementById("answer").disabled = false;
-
   document.getElementById("submitButton").disabled = false;
 
   document.getElementById("message").textContent = "";
-
   document.getElementById("next").style.display = "none";
 
   document.getElementById("answer").focus();
 }
 
-function checkAnswer() {
+// GASに問い合わせる
+function askGAS(stage, answer) {
 
-  if (completed) return;
+  return new Promise((resolve, reject) => {
+
+    const callbackName =
+      "mysteryCallback_" + Date.now() + "_" +
+      Math.floor(Math.random() * 1000000);
+
+    const script = document.createElement("script");
+
+    const timeout = setTimeout(() => {
+      cleanup();
+      reject(new Error("通信がタイムアウトしました。"));
+    }, 20000);
+
+    function cleanup() {
+      clearTimeout(timeout);
+      delete window[callbackName];
+      script.remove();
+    }
+
+    window[callbackName] = function(result) {
+      cleanup();
+      resolve(result);
+    };
+
+    script.onerror = function() {
+      cleanup();
+      reject(new Error("サーバーとの通信に失敗しました。"));
+    };
+
+    const params = new URLSearchParams({
+      stage: stage,
+      answer: answer,
+      callback: callbackName
+    });
+
+    script.src = GAS_URL + "?" + params.toString();
+
+    document.body.appendChild(script);
+  });
+}
+
+// 回答処理
+async function checkAnswer() {
+
+  if (checking || completed) return;
 
   const input = document.getElementById("answer")
     .value.trim();
-
-  const correct = puzzles[currentStage].answer;
 
   const message = document.getElementById("message");
 
@@ -241,26 +268,51 @@ function checkAnswer() {
     return;
   }
 
-  // 英単語は大文字・小文字を区別しない
-  const normalizedInput = input.toUpperCase();
+  checking = true;
 
-  if (normalizedInput === correct) {
+  document.getElementById("submitButton").disabled = true;
+  message.textContent = "確認中...";
+  message.style.color = "#aaaaaa";
 
+  try {
+
+    const result = await askGAS(
+      puzzles[currentStage].stage,
+      input
+    );
+
+    if (!result.correct) {
+
+      message.textContent =
+        "答えが違います。もう一度考えてみてください。";
+
+      message.style.color = "#ed7777";
+
+      document.getElementById("submitButton").disabled = false;
+      checking = false;
+      return;
+    }
+
+    // 正解
     message.textContent = "正解です！";
     message.style.color = "#79d69b";
 
     document.getElementById("answer").disabled = true;
-    document.getElementById("submitButton").disabled = true;
 
     const next = document.getElementById("next");
     const nextText = document.getElementById("nextText");
 
     next.style.display = "block";
 
-    if (currentStage < puzzles.length - 1) {
-
+    if (result.first) {
+      nextText.textContent =
+        "正解！\n\nあなたがこの問題の最初の正解者です！";
+    } else {
       nextText.textContent =
         "正解。\n\n次の謎へ進んでください。";
+    }
+
+    if (currentStage < puzzles.length - 1) {
 
       document.getElementById("nextButton").style.display = "block";
 
@@ -276,15 +328,23 @@ function checkAnswer() {
       message.textContent = "全ステージクリア！";
     }
 
-  } else {
+  } catch (error) {
 
     message.textContent =
-      "答えが違います。もう一度考えてみてください。";
+      "通信エラーが発生しました。時間をおいて再度お試しください。";
 
     message.style.color = "#ed7777";
+
+    document.getElementById("submitButton").disabled = false;
+
+  } finally {
+
+    checking = false;
+
   }
 }
 
+// 次の問題へ
 function goNext() {
 
   if (currentStage < puzzles.length - 1) {
@@ -293,7 +353,7 @@ function goNext() {
   }
 }
 
-// Enterキーでも回答できる
+// Enterキーで回答
 document.getElementById("answer").addEventListener(
   "keydown",
   function(event) {

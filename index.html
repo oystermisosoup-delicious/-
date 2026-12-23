@@ -173,12 +173,15 @@ button:disabled {
     </label>
 
     <input
-      type="email"
-      id="email"
-      placeholder="example@email.com"
-      autocomplete="email"
-    >
-
+  type="text"
+  id="email"
+  placeholder="example@email.com"
+  autocomplete="email"
+  inputmode="email"
+  autocapitalize="none"
+  spellcheck="false"
+  style="position:relative; z-index:10; pointer-events:auto;"
+>
     <div class="email-note">
       正解者への報酬連絡に使用します。
       メールアドレスは最初の正解者の通知にのみ記載されます。
